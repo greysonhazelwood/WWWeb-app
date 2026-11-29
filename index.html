@@ -1,9 +1,10 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>WWWeb App</title>
+  <title>WWWeb</title>
 
   <style>
     body {
@@ -12,20 +13,127 @@
       display: flex;
       justify-content: center;
       align-items: center;
-      background: white;
+      background: #fff;
+      color: #000;
       font-family: Arial, sans-serif;
     }
 
+    .container {
+      text-align: center;
+      width: 90%;
+      max-width: 340px;
+    }
+
     button {
-      padding: 14px 24px;
+      width: 100%;
+      padding: 15px;
+      background: #000;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
       font-size: 16px;
       cursor: pointer;
     }
+
+    #status {
+      margin: 18px 0;
+      font-size: 14px;
+    }
+
+    #userInfo {
+      overflow-wrap: anywhere;
+    }
+
+    #signOut {
+      background: #eee;
+      color: #000;
+    }
   </style>
 </head>
+
 <body>
+  <div class="container">
+    <h1>WWWeb</h1>
 
-  <button id="googleSignIn">Sign in with Google</button>
+    <p id="status">Checking sign-in...</p>
 
+    <button id="googleSignIn" hidden>
+      Sign in with Google
+    </button>
+
+    <div id="userInfo" hidden>
+      <p id="userEmail"></p>
+      <button id="signOut">Sign out</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp }
+      from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
+
+    import {
+      getAuth,
+      GoogleAuthProvider,
+      signInWithRedirect,
+      getRedirectResult,
+      onAuthStateChanged,
+      signOut
+    } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDV6zsfE12pt3UIf267hb_k50R3MhWD4FM",
+      authDomain: "eb-app-5fe62.firebaseapp.com",
+      projectId: "eb-app-5fe62",
+      storageBucket: "eb-app-5fe62.firebasestorage.app",
+      messagingSenderId: "292833818954",
+      appId: "1:292833818954:web:c2dc97ad1b8e972b4269b3",
+      measurementId: "G-P3MTE7LNQD"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const provider = new GoogleAuthProvider();
+
+    const status = document.getElementById("status");
+    const signInButton = document.getElementById("googleSignIn");
+    const userInfo = document.getElementById("userInfo");
+    const userEmail = document.getElementById("userEmail");
+    const signOutButton = document.getElementById("signOut");
+
+    signInButton.addEventListener("click", async () => {
+      try {
+        status.textContent = "Opening Google sign-in...";
+        await signInWithRedirect(auth, provider);
+      } catch (error) {
+        status.textContent = "Sign-in error: " + error.message;
+      }
+    });
+
+    signOutButton.addEventListener("click", async () => {
+      try {
+        await signOut(auth);
+      } catch (error) {
+        status.textContent = "Sign-out error: " + error.message;
+      }
+    });
+
+    getRedirectResult(auth).catch(error => {
+      status.textContent = "Google sign-in error: " + error.message;
+      signInButton.hidden = false;
+    });
+
+    onAuthStateChanged(auth, user => {
+      if (user) {
+        status.textContent = "You're signed in!";
+        userEmail.textContent = user.email;
+        userInfo.hidden = false;
+        signInButton.hidden = true;
+      } else {
+        status.textContent = "Sign in to WWWeb";
+        userInfo.hidden = true;
+        signInButton.hidden = false;
+      }
+    });
+  </script>
 </body>
 </html>
