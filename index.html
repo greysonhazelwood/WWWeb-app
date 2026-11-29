@@ -124,10 +124,8 @@
 
     onAuthStateChanged(auth, user => {
       if (user) {
-        status.textContent = "You're signed in!";
-        userEmail.textContent = user.email;
-        userInfo.hidden = false;
-        signInButton.hidden = true;
+  window.location.href =
+    "https://greysonhazelwood.github.io/WWWeb-app/done.html";
       } else {
         status.textContent = "Sign in to WWWeb";
         userInfo.hidden = true;
