@@ -68,6 +68,7 @@
   </div>
 
   <script type="module">
+
     import { initializeApp }
       from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 
@@ -80,17 +81,8 @@
       signOut
     } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 
-    // SETTINGS
-    const SHORTCUT_NAME = "WWWeb Sign In";
 
-    const CALLBACK_SUCCESS =
-      "https://greysonhazelwood.github.io/WWWeb-app/done.html?callback=success";
-
-    const CALLBACK_CANCEL =
-      "https://greysonhazelwood.github.io/WWWeb-app/done.html?callback=cancel";
-
-    const CALLBACK_ERROR =
-      "https://greysonhazelwood.github.io/WWWeb-app/done.html?callback=error";
+    // FIREBASE CONFIGURATION
 
     const firebaseConfig = {
       apiKey: "AIzaSyDV6zsfE12pt3UIf267hb_k50R3MhWD4FM",
@@ -102,9 +94,15 @@
       measurementId: "G-P3MTE7LNQD"
     };
 
+
+    // INITIALIZE FIREBASE
+
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
     const provider = new GoogleAuthProvider();
+
+
+    // ELEMENTS
 
     const status = document.getElementById("status");
     const signInButton = document.getElementById("googleSignIn");
@@ -112,84 +110,168 @@
     const userEmail = document.getElementById("userEmail");
     const signOutButton = document.getElementById("signOut");
 
+
+    // X-CALLBACK PARAMETERS
+
+    const incomingParams = new URLSearchParams(
+      window.location.search
+    );
+
+    const xSuccess = incomingParams.get("x-success");
+    const xCancel = incomingParams.get("x-cancel");
+    const xError = incomingParams.get("x-error");
+
+
+    // SAVE CALLBACKS BEFORE GOOGLE REDIRECT
+
+    if (xSuccess) {
+      sessionStorage.setItem("wwweb_x_success", xSuccess);
+    }
+
+    if (xCancel) {
+      sessionStorage.setItem("wwweb_x_cancel", xCancel);
+    }
+
+    if (xError) {
+      sessionStorage.setItem("wwweb_x_error", xError);
+    }
+
+
+    // SEND CALLBACK RESULT
+
     let callbackSent = false;
 
-    // GOOGLE SIGN IN
-    signInButton.addEventListener("click", async () => {
-      try {
-        status.textContent = "Opening Google sign-in...";
-        await signInWithRedirect(auth, provider);
-      } catch (error) {
-        status.textContent = "Sign-in error: " + error.message;
-      }
-    });
+    function sendCallback(type, data = {}) {
 
-    // SIGN OUT
-    signOutButton.addEventListener("click", async () => {
-      try {
-        callbackSent = false;
-        await signOut(auth);
-      } catch (error) {
-        status.textContent = "Sign-out error: " + error.message;
-      }
-    });
+      if (callbackSent) return;
 
-    // CHECK GOOGLE REDIRECT
-    getRedirectResult(auth).catch(error => {
-      status.textContent =
-        "Google sign-in error: " + error.message;
+      const callback = sessionStorage.getItem(
+        type === "success"
+          ? "wwweb_x_success"
+          : type === "cancel"
+          ? "wwweb_x_cancel"
+          : "wwweb_x_error"
+      );
 
-      signInButton.hidden = false;
-    });
-
-    // SEND X-CALLBACK TO APPLE SHORTCUTS
-    function sendShortcutCallback(user) {
-
-      if (!user || callbackSent) return;
+      if (!callback) return;
 
       callbackSent = true;
 
-      status.textContent = "Authentication successful!";
-      userEmail.textContent = user.email || "";
-      userInfo.hidden = false;
-      signInButton.hidden = true;
+      try {
+        const callbackURL = new URL(callback);
 
-      const message = JSON.stringify({
-        status: "success",
-        provider: "google",
-        email: user.email || "",
-        uid: user.uid,
-        authenticated: true
-      });
+        Object.entries(data).forEach(([key, value]) => {
+          callbackURL.searchParams.set(key, String(value));
+        });
 
-      const params = new URLSearchParams({
-        name: SHORTCUT_NAME,
-        input: "text",
-        text: message,
-        "x-success": CALLBACK_SUCCESS,
-        "x-cancel": CALLBACK_CANCEL,
-        "x-error": CALLBACK_ERROR
-      });
+        callbackURL.searchParams.set("status", type);
 
-      const shortcutURL =
-        "shortcuts://x-callback-url/run-shortcut?" +
-        params.toString();
+        sessionStorage.removeItem("wwweb_x_success");
+        sessionStorage.removeItem("wwweb_x_cancel");
+        sessionStorage.removeItem("wwweb_x_error");
 
-      status.textContent = "Sending authentication to Shortcuts...";
+        window.location.href = callbackURL.toString();
 
-      window.location.href = shortcutURL;
+      } catch (error) {
+        callbackSent = false;
+        status.textContent =
+          "Callback error: " + error.message;
+      }
     }
 
-    // AUTHENTICATION LISTENER
+
+    // GOOGLE SIGN IN
+
+    signInButton.addEventListener("click", async () => {
+
+      try {
+        status.textContent = "Opening Google sign-in...";
+
+        await signInWithRedirect(auth, provider);
+
+      } catch (error) {
+
+        status.textContent = "Sign-in error: " + error.message;
+
+        sendCallback("error", {
+          message: error.message
+        });
+
+      }
+
+    });
+
+
+    // SIGN OUT
+
+    signOutButton.addEventListener("click", async () => {
+
+      try {
+        callbackSent = false;
+        await signOut(auth);
+
+      } catch (error) {
+        status.textContent =
+          "Sign-out error: " + error.message;
+      }
+
+    });
+
+
+    // HANDLE GOOGLE REDIRECT RESULT
+
+    getRedirectResult(auth).catch(error => {
+
+      status.textContent =
+        "Google sign-in error: " + error.message;
+
+      sendCallback("error", {
+        message: error.message
+      });
+
+      signInButton.hidden = false;
+
+    });
+
+
+    // AUTHENTICATION STATE
+
     onAuthStateChanged(auth, user => {
 
       if (user) {
-        sendShortcutCallback(user);
+
+        const callback = sessionStorage.getItem(
+          "wwweb_x_success"
+        );
+
+        if (callback) {
+
+          status.textContent =
+            "Authentication successful. Returning to Shortcuts...";
+
+          sendCallback("success", {
+            provider: "google",
+            email: user.email || "",
+            authenticated: true
+          });
+
+          return;
+        }
+
+        status.textContent = "Signed in to WWWeb";
+
+        userEmail.textContent = user.email || "";
+
+        userInfo.hidden = false;
+        signInButton.hidden = true;
 
       } else {
+
         status.textContent = "Sign in to WWWeb";
+
         userInfo.hidden = true;
         signInButton.hidden = false;
+
       }
 
     });
