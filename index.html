@@ -80,6 +80,18 @@
       signOut
     } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 
+    // SETTINGS
+    const SHORTCUT_NAME = "WWWeb Sign In";
+
+    const CALLBACK_SUCCESS =
+      "https://greysonhazelwood.github.io/WWWeb-app/done.html?callback=success";
+
+    const CALLBACK_CANCEL =
+      "https://greysonhazelwood.github.io/WWWeb-app/done.html?callback=cancel";
+
+    const CALLBACK_ERROR =
+      "https://greysonhazelwood.github.io/WWWeb-app/done.html?callback=error";
+
     const firebaseConfig = {
       apiKey: "AIzaSyDV6zsfE12pt3UIf267hb_k50R3MhWD4FM",
       authDomain: "eb-app-5fe62.firebaseapp.com",
@@ -100,6 +112,9 @@
     const userEmail = document.getElementById("userEmail");
     const signOutButton = document.getElementById("signOut");
 
+    let callbackSent = false;
+
+    // GOOGLE SIGN IN
     signInButton.addEventListener("click", async () => {
       try {
         status.textContent = "Opening Google sign-in...";
@@ -109,29 +124,76 @@
       }
     });
 
+    // SIGN OUT
     signOutButton.addEventListener("click", async () => {
       try {
+        callbackSent = false;
         await signOut(auth);
       } catch (error) {
         status.textContent = "Sign-out error: " + error.message;
       }
     });
 
+    // CHECK GOOGLE REDIRECT
     getRedirectResult(auth).catch(error => {
-      status.textContent = "Google sign-in error: " + error.message;
+      status.textContent =
+        "Google sign-in error: " + error.message;
+
       signInButton.hidden = false;
     });
 
+    // SEND X-CALLBACK TO APPLE SHORTCUTS
+    function sendShortcutCallback(user) {
+
+      if (!user || callbackSent) return;
+
+      callbackSent = true;
+
+      status.textContent = "Authentication successful!";
+      userEmail.textContent = user.email || "";
+      userInfo.hidden = false;
+      signInButton.hidden = true;
+
+      const message = JSON.stringify({
+        status: "success",
+        provider: "google",
+        email: user.email || "",
+        uid: user.uid,
+        authenticated: true
+      });
+
+      const params = new URLSearchParams({
+        name: SHORTCUT_NAME,
+        input: "text",
+        text: message,
+        "x-success": CALLBACK_SUCCESS,
+        "x-cancel": CALLBACK_CANCEL,
+        "x-error": CALLBACK_ERROR
+      });
+
+      const shortcutURL =
+        "shortcuts://x-callback-url/run-shortcut?" +
+        params.toString();
+
+      status.textContent = "Sending authentication to Shortcuts...";
+
+      window.location.href = shortcutURL;
+    }
+
+    // AUTHENTICATION LISTENER
     onAuthStateChanged(auth, user => {
+
       if (user) {
-  window.location.href =
-    "https://greysonhazelwood.github.io/WWWeb-app/done.html";
+        sendShortcutCallback(user);
+
       } else {
         status.textContent = "Sign in to WWWeb";
         userInfo.hidden = true;
         signInButton.hidden = false;
       }
+
     });
+
   </script>
 </body>
 </html>
